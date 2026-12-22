@@ -1,0 +1,25 @@
+inputs = [
+    "../.tyr/deps/luau_src/CodeGen/include/luacodegen.h"
+]
+
+clang_include_paths = [
+    "../.tyr/deps/luau_src/CodeGen/include"
+    "../.tyr/deps/luau_src/VM/include"
+]
+
+imports_file = "imports.inc"
+output_folder = "../luau/api/codegen"
+package_name = "luau_api_codegen"
+
+remove_function_prefix = "luau_codegen_"
+force_ada_case_types = true
+
+type_overrides = {
+    "lua_State" = "api.State"
+}
+
+remove = [
+    "luacodegen_h"
+    "LUACODEGEN_API"
+]
+

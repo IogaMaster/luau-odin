@@ -1,0 +1,42 @@
+inputs = [
+    "../.tyr/deps/luau_src/VM/include/lua.h"
+    "../.tyr/deps/luau_src/VM/include/luaconf.h"
+]
+
+clang_include_paths = [
+    "../.tyr/deps/luau_src/VM/include"
+]
+
+imports_file = "imports.inc"
+output_folder = "../luau/api/lua"
+package_name = "luau_api_lua"
+
+remove_macro_prefix = "LUA_"
+remove_type_prefix = "lua_"
+remove_function_prefix = "lua_"
+force_ada_case_types = true
+
+procedure_type_overrides = {
+    "lua_pcall"       = "Status"
+    "lua_resume"      = "Status"
+    "lua_resumeerror" = "Status"
+    "lua_status"      = "Status"
+    "lua_costatus"    = "Co_Status"
+    "lua_type"        = "Type"
+}
+
+rename = {
+    "lua_break" = "_break"
+    "luau_load" = "load"
+}
+
+type_overrides = {
+    "lua_State" = "api.State"
+}
+
+remove = [
+    "lua_h"
+    "luaconf_h"
+    "LUA_API"
+    "LUAMOD_API"
+]

@@ -1,0 +1,46 @@
+inputs = [
+    "../.tyr/deps/luau_src/VM/include/lualib.h"
+]
+
+clang_include_paths = [
+    "../.tyr/deps/luau_src/VM/include"
+]
+
+imports_file = "imports.inc"
+output_folder = "../luau/api/lual"
+package_name = "luau_api_lual"
+
+remove_type_prefix = "luaL_"
+remove_function_prefix = "luaL_"
+force_ada_case_types = true
+
+type_overrides = {
+    "lua_State"     = "api.State"
+    "lua_CFunction" = "api.Cfunction"
+}
+
+rename = {
+    "lua_State"       = "api.State"
+    "lua_CFunction"   = "api.Cfunction"
+    "luaL_where"      = "_where"
+    "luaL_errorL"     = "error"
+    "luaL_typeerrorL" = "typeerror"
+    "luaL_argerrorL"  = "argerror"
+    "luaopen_base"      = "open_base"
+    "luaopen_coroutine" = "open_coroutine"
+    "luaopen_table"     = "open_table"
+    "luaopen_os"        = "open_os"
+    "luaopen_string"    = "open_string"
+    "luaopen_bit32"     = "open_bit32"
+    "luaopen_utf8"      = "open_utf8"
+    "luaopen_math"      = "open_math"
+    "luaopen_debug"     = "open_debug"
+    "luaopen_buffer"    = "open_buffer"
+    "luaopen_vector"    = "open_vector"
+}
+
+remove = [
+    "lualib_h"
+    "LUALIB_API"
+]
+

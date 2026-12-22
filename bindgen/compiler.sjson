@@ -1,0 +1,26 @@
+inputs = [
+    "../.tyr/deps/luau_src/Compiler/include/luacode.h"
+]
+
+clang_include_paths = [
+    "../.tyr/deps/luau_src/Compiler/include"
+]
+
+imports_file = "imports.inc"
+output_folder = "../luau/api/compiler"
+package_name = "luau_api_compiler"
+
+remove_type_prefix = "lua_"
+remove_function_prefix = "luau_"
+force_ada_case_types = true
+
+rename = {
+    "lua_CompileOptions"   = "Compile_Options"
+    "luau_BytecodeEncoder" = "Bytecode_Encoder"
+}
+
+remove = [
+    "luacode_h"
+    "LUACODE_API"
+]
+
