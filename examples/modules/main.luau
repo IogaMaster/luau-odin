@@ -7,4 +7,3 @@ assert(config == config_again, "Module cache failed!")
 
 local v = Vec2.new(3, 4)
 print(`[{config.title}] |v| = {Vec2.length(v)}, max_players = {config.max_players}`)
-
