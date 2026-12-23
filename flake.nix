@@ -7,28 +7,30 @@
   outputs =
     { nixpkgs, tyr, ... }:
     let
-      forAllSystems =
-        function:
-        nixpkgs.lib.genAttrs [
-          "x86_64-linux"
-          "aarch64-linux"
-        ] (system: function nixpkgs.legacyPackages.${system});
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (s: f nixpkgs.legacyPackages.${s});
     in
     {
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
-          nativeBuildInputs = with pkgs; [
-            just
-            alejandra
+          packages = with pkgs; [
+            alejandra # Nix Formatter
 
+            # Odin stuff
             odin
             ols
+
+            # C dep compilation (cross too)
             zig
-            zls
             clang
             glibc.dev
             libcxx
+            xwin
 
+            # Luau example utils
             luau
             luau-lsp
           ];
@@ -38,6 +40,7 @@
           ODIN_ROOT = tyr.lib.mkOdinRoot pkgs;
 
           shellHook = ''
+            export WINSDK="$PWD/.tyr/winsdk"
             odin build build.odin -file
           '';
         };

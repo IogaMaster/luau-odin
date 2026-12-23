@@ -6,6 +6,7 @@ Includes prebuilt static and shared libraries for:
 - `x86_64-linux-gnu` / `aarch64-linux-gnu`
 - `x86_64-macos` / `aarch64-macos`
 - `x86_64-windows-gnu` / `aarch64-windows-gnu`
+- `x86_64-windows-msvc` / `aarch64-windows-msvc`
 
 ## Usage
 
@@ -21,6 +22,7 @@ DEPS := tyr.Dependency{
 ---
 
 Static libraries (`libluau.a` / `luau.lib`) are linked by default. If you prefer dynamic linking, compile with `-define:LUAU_SHARED=true` and place the matching shared library from `luau/lib/<target>/` alongside your executable (or on your library search path).
+Windows defaults to the `msvc` build, if you want the `GNU` build, compile with `-define:LUAU_WINDOWS_GNU=true`.
 
 > [!NOTE]
 > `luau` contains the high level bindings that make the library comfortable to use.

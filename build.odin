@@ -19,6 +19,8 @@ TARGETS := []string {
 	"aarch64-macos",
 	"x86_64-windows-gnu",
 	"aarch64-windows-gnu",
+	"x86_64-windows-msvc",
+	"aarch64-windows-msvc",
 }
 
 main :: proc() {
@@ -35,16 +37,16 @@ main :: proc() {
 		if value == "bindgen" {
 			bindgen_dir, _ := os.get_absolute_path("bindgen", context.temp_allocator)
 			for name in ([]string{"lua", "lual", "compiler", "codegen"}) {
-				src := fmt.tprintf("bindgen/%s.sjson", name)
-				data, _ := os.read_entire_file(src, context.temp_allocator)
+				data, _ := os.read_entire_file(
+					fmt.tprintf("bindgen/%s.sjson", name),
+					context.temp_allocator,
+				)
 				_ = os.write_entire_file("bindgen/bindgen.sjson", data)
 				tyr.run(bindgen, bindgen_dir)
 			}
 			_ = os.remove("bindgen/bindgen.sjson")
-			generate_wrap_file()
+			generate_procs()
 		}
-
-
 		if value == "libs" do build_libs()
 		if value == "example" {
 			if v, has_v := tyr.get_positional(1); has_v do build_and_run_example(v)
@@ -57,39 +59,33 @@ build_and_run_example :: proc(example: string) {
 	config.name = example
 	config.debug = true
 	config.root, _ = filepath.join({"examples", example})
-	example_bin := tyr.build(config)
-	tyr.run(example_bin)
+	tyr.run(tyr.build(config))
 }
 
 build_libs :: proc() {
 	root, _ := os.get_working_directory(context.temp_allocator)
 	luau_root := fmt.tprintf("%s/.tyr/deps/luau_src", root)
+	winsdk := os.get_env("WINSDK", context.temp_allocator)
+	if winsdk == "" {
+		winsdk = fmt.tprintf("%s/.tyr/winsdk", root)
+	}
 
-
-	srcs := make([dynamic]string, context.temp_allocator)
+	flags := make([dynamic]string, context.temp_allocator)
+	for sub in ([]string{"VM/include", "VM/src", "Ast/include", "Bytecode/include", "Compiler/include", "Compiler/src", "Common/include", "CodeGen/include"}) {
+		append(&flags, fmt.tprintf("-I%s/%s", luau_root, sub))
+	}
 	for sub in ([]string{"Common/src", "VM/src", "Ast/src", "Bytecode/src", "Compiler/src", "CodeGen/src"}) {
 		matched, _ := filepath.glob(
 			fmt.tprintf("%s/%s/*.cpp", luau_root, sub),
 			context.temp_allocator,
 		)
-		append(&srcs, ..matched)
+		append(&flags, ..matched)
 	}
 
-	// 2. Include directories required by Luau
-	includes := []string {
-		fmt.tprintf("-I%s/VM/include", luau_root),
-		fmt.tprintf("-I%s/VM/src", luau_root),
-		fmt.tprintf("-I%s/Ast/include", luau_root),
-		fmt.tprintf("-I%s/Bytecode/include", luau_root),
-		fmt.tprintf("-I%s/Compiler/include", luau_root),
-		fmt.tprintf("-I%s/Compiler/src", luau_root),
-		fmt.tprintf("-I%s/Common/include", luau_root),
-		fmt.tprintf("-I%s/CodeGen/include", luau_root),
-	}
-
-	clean_env := []string {
+	env := []string {
 		fmt.tprintf("PATH=%s", os.get_env("PATH", context.temp_allocator)),
 		fmt.tprintf("HOME=%s", os.get_env("HOME", context.temp_allocator)),
+		fmt.tprintf("WINSDK=%s", winsdk),
 	}
 
 	for t in TARGETS do for mode in ([]string{"-static", "-dynamic"}) {
@@ -97,32 +93,44 @@ build_libs :: proc() {
 		dir := fmt.tprintf("luau/lib/%s", t)
 		_ = os.make_directory_all(dir)
 
-		cmd := make([dynamic]string, context.temp_allocator)
+		is_msvc := strings.contains(t, "windows-msvc")
+		is_win := strings.contains(t, "windows")
+		arch := strings.has_prefix(t, "aarch64") ? "arm64" : "x64"
 
-		append(&cmd, "zig", "build-lib", mode, "--name", "luau", "-target", t, "-O", "ReleaseFast", "-fstrip", "-lc", "-lc++", "-DNDEBUG", "-DLUAU_EXTERN_C=1")
-
-		// Export C symbols when building shared libraries (especially Windows .dll)
-		if mode == "-dynamic" && strings.contains(t, "windows") {
-			append(&cmd, `-DLUA_API=extern "C" __declspec(dllexport)`, `-DLUACODE_API=extern "C" __declspec(dllexport)`, `-DLUACODEGEN_API=extern "C" __declspec(dllexport)`)
-		} else if mode == "-dynamic" {
-			append(&cmd, `-DLUA_API=extern "C" __attribute__((visibility("default")))`, `-DLUACODE_API=extern "C" __attribute__((visibility("default")))`, `-DLUACODEGEN_API=extern "C" __attribute__((visibility("default")))`)
-		} else {
-			append(&cmd, `-DLUA_API=extern "C"`, `-DLUACODE_API=extern "C"`, `-DLUACODEGEN_API=extern "C"`)
+		if is_msvc && !os.exists(fmt.tprintf("%s/crt/include", winsdk)) {
+			xwin_cmd := []string{"xwin", "--accept-license", "--arch", "x86_64,aarch64", "splat", "--preserve-ms-arch-notation", "--output", winsdk}
+			if state, _, err_out, err := os.process_exec({command = xwin_cmd, env = env}, context.temp_allocator); err != nil || state.exit_code != 0 {
+				fmt.eprintln("xwin failed:", string(err_out))
+				os.exit(1)
+			}
 		}
 
-		append(&cmd, "-cflags", "-std=c++17", "--")
+		cmd := make([dynamic]string, context.temp_allocator)
+		append(&cmd, "zig", "build-lib", mode, "--name", "luau", "-target", t, "-O", "ReleaseFast", "-fstrip", "-lc", is_msvc ? "-lmsvcprt" : "-lc++", "-DNDEBUG", "-DLUAU_EXTERN_C=1")
 
-		append(&cmd, ..includes)
-		append(&cmd, ..srcs[:])
+		if is_msvc {
+			libc_path := fmt.tprintf("%s/.tyr/libc-%s.txt", root, t)
+			libc_cfg := fmt.tprintf("include_dir=%s/sdk/include/ucrt\n" + "sys_include_dir=%s/crt/include\n" + "crt_dir=%s/sdk/lib/ucrt/%s\n" + "msvc_lib_dir=%s/crt/lib/%s\n" + "kernel32_lib_dir=%s/sdk/lib/um/%s\n" + "cc_dir=\n" + "darwin_sdk_dir=\n", winsdk, winsdk, winsdk, arch, winsdk, arch, winsdk, arch)
+			_ = os.write_entire_file(libc_path, transmute([]u8)libc_cfg)
+			append(&cmd, "--libc", libc_path)
+		}
 
-		if state, _, err_out, err := os.process_exec({command = cmd[:], working_dir = dir, env = clean_env}, context.temp_allocator); err != nil || state.exit_code != 0 {
+		api_decl := mode != "-dynamic" ? `extern "C"` : is_win ? `extern "C" __declspec(dllexport)` : `extern "C" __attribute__((visibility("default")))`
+		append(&cmd, fmt.tprintf("-DLUA_API=%s", api_decl), fmt.tprintf("-DLUACODE_API=%s", api_decl), fmt.tprintf("-DLUACODEGEN_API=%s", api_decl), "-cflags", "-std=c++17", "--")
+
+		if is_msvc {
+			append(&cmd, fmt.tprintf("-I%s/sdk/include/shared", winsdk), fmt.tprintf("-I%s/sdk/include/um", winsdk), fmt.tprintf("-L%s/crt/lib/%s", winsdk, arch), fmt.tprintf("-L%s/sdk/lib/ucrt/%s", winsdk, arch), fmt.tprintf("-L%s/sdk/lib/um/%s", winsdk, arch))
+		}
+		append(&cmd, ..flags[:])
+
+		if state, _, err_out, err := os.process_exec({command = cmd[:], working_dir = dir, env = env}, context.temp_allocator); err != nil || state.exit_code != 0 {
 			fmt.eprintln(t, mode, string(err_out))
 			os.exit(1)
 		}
 	}
 }
 
-generate_wrap_file :: proc(out_path := "luau/gen__.odin") {
+generate_procs :: proc(out_path := "luau/gen__.odin") {
 	b := strings.builder_make(context.temp_allocator)
 	strings.write_string(
 		&b,
