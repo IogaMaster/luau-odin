@@ -205,11 +205,16 @@ require_trampoline :: proc "c" (L: ^State) -> i32 {
 	}
 
 	name := canonical_module_name(raw_name)
-	if !is_safe_module_name(name) {
+	is_registered := strings.has_prefix(name, "@")
+	lookup_name := strings.trim_prefix(name, "@") if is_registered else name
+
+	if !is_safe_module_name(lookup_name) {
 		lual.error(L, "invalid module path")
 		return 0
 	}
 
+	// Keep the full name (including '@' if present) as the cache/loading key
+	// so require("@foo") and require("foo") don't collide.
 	c_name := strings.clone_to_cstring(name, context.temp_allocator)
 
 	_ = lua.getfield(L, lua.REGISTRYINDEX, REQUIRE_CACHE_KEY)
@@ -232,18 +237,18 @@ require_trampoline :: proc "c" (L: ^State) -> i32 {
 	src := ""
 	found := false
 
-	_ = lua.getfield(L, lua.REGISTRYINDEX, REQUIRE_MODULES_KEY)
-	mods := (^map[string]string)(lua.touserdata(L, -1))
-	lua.settop(L, -2)
+	if is_registered {
+		_ = lua.getfield(L, lua.REGISTRYINDEX, REQUIRE_MODULES_KEY)
+		mods := (^map[string]string)(lua.touserdata(L, -1))
+		lua.settop(L, -2)
 
-	if mods != nil {
-		src, found = mods[name]
-	}
-
-	if !found {
+		if mods != nil {
+			src, found = mods[lookup_name]
+		}
+	} else {
 		_ = lua.getfield(L, lua.REGISTRYINDEX, REQUIRE_ROOT_KEY)
 		if root, has_root := to_string(L, -1); has_root {
-			src, found = read_sandboxed_module(root, name)
+			src, found = read_sandboxed_module(root, lookup_name)
 		}
 		lua.settop(L, -2)
 	}
@@ -256,7 +261,8 @@ require_trampoline :: proc "c" (L: ^State) -> i32 {
 	lua.pushboolean(L, 1)
 	lua.setfield(L, loading_idx, c_name)
 
-	chunk_name := fmt.tprintf("@%s", name)
+	// Avoid "@@name" in stack traces for registered modules.
+	chunk_name := fmt.tprintf("@%s", lookup_name)
 	bytecode, compiled := compile_source_string(src, allocator = context.temp_allocator)
 	if !compiled || !load_bytecode_bytes(L, bytecode, chunk_name) {
 		lua.pushnil(L)
