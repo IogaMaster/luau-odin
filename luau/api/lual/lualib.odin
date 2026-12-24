@@ -226,7 +226,7 @@ LUA_CLASSLIBNAME :: "class"
 @(default_calling_convention="c", link_prefix="luaL_")
 foreign lib {
 	@(link_name="luaopen_class")
-	luaopen_class :: proc(L: ^api.State) -> i32 ---
+	open_class :: proc(L: ^api.State) -> i32 ---
 }
 
 LUA_MATHLIBNAME :: "math"

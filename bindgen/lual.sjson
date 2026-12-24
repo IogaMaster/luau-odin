@@ -37,6 +37,7 @@ rename = {
     "luaopen_debug"     = "open_debug"
     "luaopen_buffer"    = "open_buffer"
     "luaopen_vector"    = "open_vector"
+    "luaopen_class"    =  "open_class"
 }
 
 remove = [

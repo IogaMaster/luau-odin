@@ -215,6 +215,7 @@ Lib :: enum {
 	Debug,
 	Buffer,
 	Vector,
+	Class,
 }
 
 Libs :: bit_set[Lib]
@@ -231,6 +232,7 @@ ALL_LIBS :: Libs {
 	.Debug,
 	.Buffer,
 	.Vector,
+	// .Class, // Not enabled by default, since its experimental
 }
 
 open_libs :: proc(L: ^api.State, libs: Libs = ALL_LIBS) {
@@ -239,27 +241,29 @@ open_libs :: proc(L: ^api.State, libs: Libs = ALL_LIBS) {
 		name: cstring
 		switch lib {
 		case .Base:
-			fn = lual.open_base; name = ""
+			fn = lual.open_base; name = "" // Base is included without an import name
 		case .Coroutine:
-			fn = lual.open_coroutine; name = "coroutine"
+			fn = lual.open_coroutine; name = lual.LUA_COLIBNAME
 		case .Table:
-			fn = lual.open_table; name = "table"
+			fn = lual.open_table; name = lual.LUA_TABLIBNAME
 		case .OS:
-			fn = lual.open_os; name = "os"
+			fn = lual.open_os; name = lual.LUA_OSLIBNAME
 		case .String:
-			fn = lual.open_string; name = "string"
+			fn = lual.open_string; name = lual.LUA_STRLIBNAME
 		case .Bit32:
-			fn = lual.open_bit32; name = "bit32"
+			fn = lual.open_bit32; name = lual.LUA_BITLIBNAME
 		case .UTF8:
-			fn = lual.open_utf8; name = "utf8"
+			fn = lual.open_utf8; name = lual.LUA_UTF8LIBNAME
 		case .Math:
-			fn = lual.open_math; name = "math"
+			fn = lual.open_math; name = lual.LUA_MATHLIBNAME
 		case .Debug:
-			fn = lual.open_debug; name = "debug"
+			fn = lual.open_debug; name = lual.LUA_DBLIBNAME
 		case .Buffer:
-			fn = lual.open_buffer; name = "buffer"
+			fn = lual.open_buffer; name = lual.LUA_BUFFERLIBNAME
 		case .Vector:
-			fn = lual.open_vector; name = "vector"
+			fn = lual.open_vector; name = lual.LUA_VECLIBNAME
+		case .Class:
+			fn = lual.open_class; name = lual.LUA_CLASSLIBNAME
 		}
 		lua.pushcclosurek(L, fn, name, 0, nil)
 		lua.call(L, 0, 0)
